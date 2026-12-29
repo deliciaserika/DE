@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Delicias Erika — Administrador, POS e Inventario</title>
+  <meta name="description" content="Panel de administración, pedidos a domicilio en vivo, punto de venta con tickets automáticos e inventario para Delicias Erika." />
+  <meta name="theme-color" content="#2C1D14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Erika Admin" />
+  <link rel="icon" href="/assets/icon.jpg" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="/assets/icon.jpg" />
+  <link rel="manifest" href="/manifest-admin.json" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Admin Login Screen -->
+  <div class="pin-screen" id="pin-screen">
+    <form class="card pin-card" id="pin-form">
+      <img src="/assets/icon.jpg" alt="Logo Delicias Erika" />
+      <div>
+        <h1 style="font-size:26px;">Delicias Erika</h1>
+        <p class="muted" style="margin-top:4px;">Acceso privado al panel de administrador</p>
+      </div>
+      <div class="field" style="text-align:left;">
+        <label for="admin-user-input">Usuario o correo</label>
+        <input class="input" id="admin-user-input" placeholder="admin" autocomplete="username" />
+      </div>
+      <div class="field" style="text-align:left;">
+        <label for="pin-input">Contraseña</label>
+        <div class="password-wrap">
+          <input class="input" id="pin-input" type="password" placeholder="••••••••" autocomplete="current-password" required />
+          <button type="button" class="password-toggle" id="toggle-admin-login-pwd" aria-label="Mostrar contraseña">👁</button>
+        </div>
+      </div>
+      <div id="pin-error" class="error-box hidden"></div>
+      <button type="submit" class="btn btn-espresso btn-lg btn-block" id="btn-admin-login">Entrar al panel</button>
+      <a href="/" class="muted" style="font-size:13px;">← Volver al selector de apps</a>
+    </form>
+  </div>
+
+  <!-- Admin Shell -->
+  <div class="admin-shell hidden" id="admin-shell">
+    <aside class="admin-sidebar">
+      <a href="/" class="brand" title="Volver al inicio">
+        <img src="/assets/icon.jpg" alt="Delicias Erika" />
+        <div>
+          <span class="brand-name">Delicias Erika</span>
+          <span class="brand-sub">Administrador · POS</span>
+        </div>
+      </a>
+
+      <button class="nav-item active" data-section="orders">
+        <span class="nav-item-left">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>
+          Pedidos en vivo
+        </span>
+        <span class="nav-badge hidden" id="side-pending-badge">0</span>
+      </button>
+
+      <button class="nav-item" data-section="pos">
+        <span class="nav-item-left">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20"/></svg>
+          Punto de venta
+        </span>
+      </button>
+
+      <button class="nav-item" data-section="inventory">
+        <span class="nav-item-left">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+          Inventario y menú
+        </span>
+        <span class="nav-badge hidden" id="side-stock-badge" style="background:var(--warning);">0</span>
+      </button>
+
+      <button class="nav-item" data-section="purchases">
+        <span class="nav-item-left">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          Compras / Surtido
+        </span>
+      </button>
+
+      <button class="nav-item" data-section="sales">
+        <span class="nav-item-left">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>
+          Tickets y corte
+        </span>
+      </button>
+
+      <button class="nav-item" data-section="clients">
+        <span class="nav-item-left">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Clientes
+        </span>
+        <span class="nav-badge hidden" id="side-clients-badge" style="background:var(--info);">0</span>
+      </button>
+
+      <button class="nav-item" data-section="settings">
+        <span class="nav-item-left">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          Configuración
+        </span>
+      </button>
+
+      <div class="sidebar-footer">
+        <a href="/cliente" target="_blank" class="nav-item" style="font-size:13px;">
+          <span class="nav-item-left">↗ Ver App Cliente</span>
+        </a>
+        <button class="nav-item" id="btn-logout" style="font-size:13px;">
+          <span class="nav-item-left">Cerrar sesión</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div>
+          <h1 id="admin-page-title">Pedidos en vivo</h1>
+          <p class="muted" id="admin-page-sub">Revisa pedidos entrantes, acepta y asigna envío a domicilio.</p>
+        </div>
+        <div class="row-gap">
+          <button class="btn btn-secondary btn-sm" id="btn-toggle-store">
+            <span class="status-dot" id="a-store-dot"></span>
+            <span id="a-store-label">Tienda abierta</span>
+          </button>
+          <button class="btn btn-secondary btn-icon" id="btn-admin-notifs" aria-label="Alertas">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="notif-dot hidden" id="a-notif-badge">0</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="admin-content">
+        <div class="security-banner hidden" id="default-pwd-banner">
+          <div>
+            <strong>Recomendación de seguridad:</strong>
+            Estás usando la contraseña inicial. Cámbiala ahora por una contraseña más segura para proteger tu panel.
+          </div>
+          <button type="button" class="btn btn-espresso btn-sm" id="btn-go-security">Cambiar contraseña</button>
+        </div>
+
+        <!-- Orders Section -->
+        <section id="sec-orders" style="display:flex;flex-direction:column;gap:18px;">
+          <div class="kpi-grid" id="orders-kpis"></div>
+          <div class="tabs-scroll" id="orders-filters"></div>
+          <div class="orders-grid" id="admin-orders-grid"></div>
+        </section>
+
+        <!-- POS Section -->
+        <section id="sec-pos" class="hidden">
+          <div class="pos-grid">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="toolbar" style="margin:0;">
+                <div class="search-wrap">
+                  <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input type="search" class="input" id="pos-search" placeholder="Buscar producto..." />
+                </div>
+                <div class="tabs-scroll" id="pos-categories"></div>
+              </div>
+              <div class="pos-products" id="pos-products"></div>
+            </div>
+
+            <aside class="card pos-cart" id="pos-cart-panel"></aside>
+          </div>
+        </section>
+
+        <!-- Inventory Section -->
+        <section id="sec-inventory" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="kpi-grid" id="inv-kpis"></div>
+          <div class="toolbar" style="margin:0;justify-content:space-between;">
+            <div class="row-gap" style="flex:1;">
+              <div class="search-wrap" style="max-width:300px;">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="search" class="input" id="inv-search" placeholder="Buscar en inventario..." />
+              </div>
+              <button class="pill-tab" id="inv-low-only">Solo stock bajo</button>
+            </div>
+            <button class="btn btn-primary" id="btn-new-product">+ Nuevo producto</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Categoría</th>
+                  <th>Costo</th>
+                  <th>Precio venta</th>
+                  <th>Margen</th>
+                  <th>Stock</th>
+                  <th>Estado</th>
+                  <th style="text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="inv-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Purchases Section -->
+        <section id="sec-purchases" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card" style="padding:20px;">
+            <h2 style="font-size:20px;margin-bottom:4px;">Registrar compra / entrada de inventario</h2>
+            <p class="muted" style="margin-bottom:14px;">Suma automáticamente las unidades al stock del producto y guarda el gasto del día.</p>
+            <form id="purchase-form" style="display:grid;gap:12px;">
+              <div class="grid-2" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
+                <div class="field">
+                  <label for="pur-product">Producto *</label>
+                  <select class="select" id="pur-product" required></select>
+                </div>
+                <div class="field">
+                  <label for="pur-supplier">Proveedor</label>
+                  <input class="input" id="pur-supplier" placeholder="Ej. Tostadores Sierra Azul" />
+                </div>
+                <div class="field">
+                  <label for="pur-qty">Cantidad comprada *</label>
+                  <input class="input" id="pur-qty" type="number" min="1" value="10" required />
+                </div>
+                <div class="field">
+                  <label for="pur-cost">Costo unitario ($ MXN) *</label>
+                  <input class="input" id="pur-cost" type="number" min="0" step="0.01" required />
+                </div>
+                <div class="field">
+                  <label for="pur-method">Pagado con</label>
+                  <select class="select" id="pur-method">
+                    <option value="efectivo">Efectivo</option>
+                    <option value="tarjeta">Tarjeta</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pur-notes">Notas</label>
+                  <input class="input" id="pur-notes" placeholder="Lote, factura, etc." />
+                </div>
+              </div>
+              <div class="row-between" style="flex-wrap:wrap;">
+                <span class="muted">Total de esta compra: <strong class="tabular" style="color:var(--espresso);font-size:16px;" id="pur-total-preview">$0.00 MXN</strong></span>
+                <button type="submit" class="btn btn-primary">Registrar compra y sumar stock</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Folio</th>
+                  <th>Fecha</th>
+                  <th>Producto</th>
+                  <th>Proveedor</th>
+                  <th>Cantidad</th>
+                  <th>Costo unit.</th>
+                  <th>Total</th>
+                  <th>Pago</th>
+                </tr>
+              </thead>
+              <tbody id="pur-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Sales / Tickets Section -->
+        <section id="sec-sales" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="kpi-grid" id="sales-kpis"></div>
+          <div class="toolbar" style="margin:0;">
+            <div class="search-wrap" style="max-width:320px;">
+              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="search" class="input" id="sales-search" placeholder="Buscar por folio o cliente..." />
+            </div>
+            <div class="tabs-scroll" id="sales-filter-method">
+              <button class="pill-tab active" data-m="all">Todos</button>
+              <button class="pill-tab" data-m="efectivo">Efectivo</button>
+              <button class="pill-tab" data-m="tarjeta">Tarjeta</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Fecha</th>
+                  <th>Cliente</th>
+                  <th>Modo</th>
+                  <th>Método</th>
+                  <th>Recibido / Cambio</th>
+                  <th>Total</th>
+                  <th style="text-align:right;">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="sales-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Clients Section -->
+        <section id="sec-clients" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="kpi-grid" id="clients-kpis"></div>
+          <div class="toolbar" style="margin:0;">
+            <div class="search-wrap" style="max-width:340px;">
+              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="search" class="input" id="clients-search" placeholder="Buscar por usuario, correo o nombre..." />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Usuario</th>
+                  <th>Correo</th>
+                  <th>Acceso</th>
+                  <th>Teléfono</th>
+                  <th>Pedidos</th>
+                  <th>Gastado</th>
+                  <th>Registro</th>
+                </tr>
+              </thead>
+              <tbody id="clients-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Settings Section -->
+        <section id="sec-settings" class="hidden" style="display:flex;flex-direction:column;gap:18px;max-width:740px;">
+          <!-- Admin Security & Password Change -->
+          <form class="card" id="admin-security-form" style="padding:22px;display:flex;flex-direction:column;gap:14px;">
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+              <div>
+                <h2 style="font-size:22px;">Seguridad de administrador</h2>
+                <p class="muted">Cambia tu usuario, correo y contraseña para que nadie más pueda entrar al panel.</p>
+              </div>
+              <span class="badge badge-ok" id="admin-pwd-status-badge">Contraseña segura</span>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="adm-sec-username">Usuario de administrador</label>
+                <input class="input" id="adm-sec-username" minlength="3" maxlength="30" required />
+              </div>
+              <div class="field">
+                <label for="adm-sec-email">Correo de administrador (opcional)</label>
+                <input class="input" id="adm-sec-email" type="email" placeholder="erika@ejemplo.com" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="adm-cur-pwd">Contraseña actual *</label>
+              <div class="password-wrap">
+                <input class="input" id="adm-cur-pwd" type="password" placeholder="Confirma tu contraseña actual" autocomplete="current-password" required />
+                <button type="button" class="password-toggle" data-toggle-admin-pwd="adm-cur-pwd" aria-label="Mostrar contraseña">👁</button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="adm-new-pwd">Nueva contraseña segura *</label>
+                <div class="password-wrap">
+                  <input class="input" id="adm-new-pwd" type="password" placeholder="Mínimo 8 caracteres" minlength="8" autocomplete="new-password" required />
+                  <button type="button" class="password-toggle" data-toggle-admin-pwd="adm-new-pwd" aria-label="Mostrar contraseña">👁</button>
+                </div>
+                <div class="strength-meter" id="adm-pwd-strength">
+                  <div class="strength-bars"><span class="strength-bar"></span><span class="strength-bar"></span><span class="strength-bar"></span><span class="strength-bar"></span></div>
+                  <span class="strength-label muted"></span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="adm-new-pwd-confirm">Confirmar nueva contraseña *</label>
+                <input class="input" id="adm-new-pwd-confirm" type="password" placeholder="Repite la nueva contraseña" minlength="8" autocomplete="new-password" required />
+              </div>
+            </div>
+            <div class="hint-box">
+              Usa al menos 8 caracteres combinando letras y números (ideal 12+ con mayúsculas y símbolos). Al cambiarla, se cerrarán automáticamente las demás sesiones abiertas de administrador.
+            </div>
+            <div id="adm-sec-error" class="error-box hidden"></div>
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+              <span class="muted" style="font-size:12px;" id="adm-pwd-updated"></span>
+              <button type="submit" class="btn btn-espresso">Actualizar contraseña y seguridad</button>
+            </div>
+          </form>
+
+          <!-- Business Settings -->
+          <form class="card" id="settings-form" style="padding:22px;display:flex;flex-direction:column;gap:14px;">
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+              <h2 style="font-size:22px;">Datos de Delicias Erika y ticket</h2>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-open-clients">Ver clientes registrados</button>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="set-name">Nombre de la cafetería</label>
+                <input class="input" id="set-name" />
+              </div>
+              <div class="field">
+                <label for="set-phone">Teléfono</label>
+                <input class="input" id="set-phone" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="set-address">Dirección (aparece en el ticket)</label>
+              <input class="input" id="set-address" />
+            </div>
+            <div class="field">
+              <label for="set-tagline">Frase descriptiva</label>
+              <input class="input" id="set-tagline" />
+            </div>
+            <div class="field">
+              <label for="set-footer">Mensaje al pie del ticket</label>
+              <input class="input" id="set-footer" />
+            </div>
+            <div class="field" style="max-width:280px;">
+              <label for="set-delivery-fee">Costo de envío sugerido ($ MXN)</label>
+              <input class="input" id="set-delivery-fee" type="number" min="0" step="1" />
+            </div>
+            <div class="divider"></div>
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+              <div>
+                <h3 style="font-size:17px;">Inicio de sesión con Google (Clientes)</h3>
+                <p class="muted" style="font-size:12.5px;">Opcional. Pega tu Google OAuth Client ID para activar el botón "Continuar con Google".</p>
+              </div>
+              <span class="badge badge-neutral" id="google-status-badge">Pendiente</span>
+            </div>
+            <div class="field">
+              <label for="set-google-client-id">Google Client ID</label>
+              <input class="input" id="set-google-client-id" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
+              <span class="muted" style="font-size:11.5px;" id="google-env-hint">En Google Cloud Console agrega la URL de tu app en Render como "Authorized JavaScript origin".</span>
+            </div>
+            <div class="row-between" style="flex-wrap:wrap;margin-top:6px;">
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-demo">Restablecer datos demo</button>
+              <button type="submit" class="btn btn-primary">Guardar configuración</button>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="mobile-admin-nav" aria-label="Navegación administrador">
+      <button class="mobile-nav-btn active" data-section="orders">
+        <span>Pedidos</span>
+        <span class="notif-dot hidden" id="mob-pending-badge" style="top:0;right:2px;">0</span>
+      </button>
+      <button class="mobile-nav-btn" data-section="pos"><span>Venta</span></button>
+      <button class="mobile-nav-btn" data-section="inventory"><span>Inventario</span></button>
+      <button class="mobile-nav-btn" data-section="purchases"><span>Compras</span></button>
+      <button class="mobile-nav-btn" data-section="sales"><span>Tickets</span></button>
+      <button class="mobile-nav-btn" data-section="settings"><span>Ajustes</span></button>
+    </nav>
+  </div>
+
+  <!-- Accept Order Modal -->
+  <div class="modal-backdrop hidden" id="accept-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="accept-modal-title">Aceptar pedido</h2>
+        <button class="btn btn-ghost btn-icon" data-close="accept-modal">✕</button>
+      </div>
+      <div class="modal-body" id="accept-modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close="accept-modal">Cancelar</button>
+        <button class="btn btn-success" id="btn-confirm-accept">Aceptar y notificar al cliente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reject Order Modal -->
+  <div class="modal-backdrop hidden" id="reject-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Rechazar pedido</h2>
+        <button class="btn btn-ghost btn-icon" data-close="reject-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" id="reject-order-info"></p>
+        <div class="field">
+          <label for="reject-reason">Motivo (se enviará al cliente)</label>
+          <textarea class="textarea" id="reject-reason" placeholder="Ej. Se agotaron los ingredientes o zona fuera de cobertura..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close="reject-modal">Cancelar</button>
+        <button class="btn btn-danger" id="btn-confirm-reject">Confirmar rechazo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Order Modal (for accepted client orders) -->
+  <div class="modal-backdrop hidden" id="checkout-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Cobrar pedido y generar ticket</h2>
+        <button class="btn btn-ghost btn-icon" data-close="checkout-modal">✕</button>
+      </div>
+      <div class="modal-body" id="checkout-modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close="checkout-modal">Cancelar</button>
+        <button class="btn btn-primary" id="btn-confirm-checkout">Registrar pago y emitir ticket</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Create/Edit Modal -->
+  <div class="modal-backdrop hidden" id="product-modal">
+    <form class="modal" id="product-form">
+      <div class="modal-head">
+        <h2 id="product-modal-title">Nuevo producto</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-close="product-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="prod-id" />
+        <div class="grid-2">
+          <div class="field">
+            <label for="prod-name">Nombre *</label>
+            <input class="input" id="prod-name" required placeholder="Ej. Latte de Vainilla" />
+          </div>
+          <div class="field">
+            <label for="prod-category">Categoría *</label>
+            <input class="input" id="prod-category" list="cat-suggestions" required value="Cafés" />
+            <datalist id="cat-suggestions">
+              <option value="Cafés"></option>
+              <option value="Frías"></option>
+              <option value="Repostería"></option>
+              <option value="Desayunos"></option>
+            </datalist>
+          </div>
+        </div>
+        <div class="field">
+          <label for="prod-desc">Descripción</label>
+          <textarea class="textarea" id="prod-desc" rows="2" placeholder="Describe brevemente el producto..."></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="prod-cost">Costo unitario ($ MXN)</label>
+            <input class="input" id="prod-cost" type="number" min="0" step="0.01" value="20" />
+          </div>
+          <div class="field">
+            <label for="prod-price">Precio de venta ($ MXN) *</label>
+            <input class="input" id="prod-price" type="number" min="0" step="0.01" required value="60" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="prod-stock">Stock actual</label>
+            <input class="input" id="prod-stock" type="number" min="0" value="15" />
+          </div>
+          <div class="field">
+            <label for="prod-min-stock">Alerta stock mínimo</label>
+            <input class="input" id="prod-min-stock" type="number" min="0" value="5" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="prod-unit">Unidad</label>
+            <input class="input" id="prod-unit" value="pieza" />
+          </div>
+          <div class="field">
+            <label for="prod-image">Fotografía</label>
+            <select class="select" id="prod-image">
+              <option value="/assets/latte.jpg">Latte Artesanal</option>
+              <option value="/assets/frappe.jpg">Frappé de Caramelo</option>
+              <option value="/assets/matcha.jpg">Matcha Latte</option>
+              <option value="/assets/reposteria.jpg">Repostería</option>
+              <option value="/assets/chilaquiles.jpg">Chilaquiles</option>
+              <option value="/assets/panini.jpg">Panini / Sándwich</option>
+              <option value="/assets/hero.jpg">Café de la casa</option>
+            </select>
+          </div>
+        </div>
+        <label class="row-gap" style="cursor:pointer;font-size:14px;">
+          <input type="checkbox" id="prod-active" checked /> Visible para venta en menú del cliente
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close="product-modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar producto</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Ticket Modal -->
+  <div class="modal-backdrop hidden" id="ticket-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Ticket de venta</h2>
+        <button class="btn btn-ghost btn-icon" data-close="ticket-modal">✕</button>
+      </div>
+      <div class="modal-body" id="admin-ticket-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" id="btn-copy-ticket">Copiar texto (WhatsApp)</button>
+        <button class="btn btn-secondary btn-sm" id="btn-print-admin-ticket">Imprimir ticket</button>
+        <button class="btn btn-primary btn-sm" data-close="ticket-modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Notifications Modal -->
+  <div class="modal-backdrop hidden" id="a-notif-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Alertas del negocio</h2>
+        <button class="btn btn-ghost btn-icon" data-close="a-notif-modal">✕</button>
+      </div>
+      <div class="modal-body" id="a-notif-list"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" id="btn-a-notif-read">Marcar todas leídas</button>
+        <button class="btn btn-primary btn-sm" data-close="a-notif-modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

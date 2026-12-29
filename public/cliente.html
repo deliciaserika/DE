@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Delicias Erika — Menú y Pedidos</title>
+  <meta name="description" content="Pide café de especialidad, frappés, repostería y desayunos de Delicias Erika para recoger o a domicilio." />
+  <meta name="theme-color" content="#9A4E28" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Delicias Erika" />
+  <link rel="icon" href="/assets/icon.jpg" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="/assets/icon.jpg" />
+  <link rel="manifest" href="/manifest-cliente.json" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="client-header">
+    <div class="client-header-inner">
+      <a href="/" class="brand" title="Volver al inicio">
+        <img src="/assets/icon.jpg" alt="Delicias Erika" />
+        <div>
+          <span class="brand-name" id="c-biz-name">Delicias Erika</span>
+          <span class="brand-sub"><span class="status-dot" id="c-store-dot"></span> <span id="c-store-label">Abierto ahora</span></span>
+        </div>
+      </a>
+
+      <div class="row-gap" style="flex-wrap:nowrap;">
+        <button class="btn btn-secondary btn-sm" id="tab-menu">Menú</button>
+        <button class="btn btn-ghost btn-sm" id="tab-orders" style="position:relative;">
+          Mis pedidos
+          <span class="notif-dot hidden" id="orders-badge" style="top:-6px;right:-6px;">0</span>
+        </button>
+        <button class="btn btn-secondary btn-icon" id="btn-notifications" aria-label="Notificaciones">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span class="notif-dot hidden" id="notif-badge">0</span>
+        </button>
+        <button class="btn btn-primary btn-sm" id="btn-open-auth">Entrar</button>
+        <button class="account-chip hidden" id="btn-open-account" title="Mi cuenta">
+          <span class="account-avatar" id="header-avatar">C</span>
+          <span class="account-chip-label" id="header-username">@cliente</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="client-main">
+    <!-- Guest Banner -->
+    <div class="auth-banner hidden" id="guest-auth-banner">
+      <div>
+        <strong>Crea tu cuenta o inicia sesión</strong>
+        <span class="muted" style="color:var(--text);"> para enviar pedidos, guardar tu dirección y recibir tus tickets privados.</span>
+      </div>
+      <div class="row-gap">
+        <button class="btn btn-primary btn-sm" id="banner-btn-register">Crear cuenta</button>
+        <button class="btn btn-secondary btn-sm" id="banner-btn-login">Iniciar sesión</button>
+      </div>
+    </div>
+
+    <!-- Menu View -->
+    <section id="view-menu">
+      <div class="client-hero">
+        <img src="/assets/hero.jpg" alt="Cafetería Delicias Erika" />
+        <div class="client-hero-text">
+          <h1 id="c-greeting">Hola, ¿qué se te antoja hoy?</h1>
+          <p id="c-tagline">Café de especialidad y repostería artesanal · Pide a domicilio o para recoger</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input type="search" class="input" id="c-search" placeholder="Buscar latte, frappé, croissant..." />
+        </div>
+        <div class="tabs-scroll" id="c-categories"></div>
+      </div>
+
+      <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+        <span class="muted" style="font-size:12.5px;">Menú oficial en vivo · Solo el administrador puede editar productos y precios.</span>
+      </div>
+      <div class="menu-grid" id="c-menu-grid"></div>
+    </section>
+
+    <!-- Orders View -->
+    <section id="view-orders" class="hidden">
+      <div class="row-between" style="margin-bottom:14px;flex-wrap:wrap;">
+        <div>
+          <h2 style="font-size:26px;">Mis pedidos</h2>
+          <p class="muted">Solo tú puedes ver tus pedidos y tickets. Recibirás alertas en tiempo real.</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-enable-browser-notif">Activar alertas del navegador</button>
+      </div>
+      <div id="c-orders-list" style="display:grid;gap:14px;"></div>
+    </section>
+  </main>
+
+  <!-- Floating Cart Bar -->
+  <button class="floating-cart-bar hidden" id="floating-cart">
+    <span class="row-gap">
+      <span class="floating-cart-count" id="fc-count">0</span>
+      <span style="font-weight:600;">Ver mi pedido</span>
+    </span>
+    <span class="tabular" style="font-weight:700;font-size:16px;" id="fc-total">$0.00</span>
+  </button>
+
+  <!-- Cart Drawer -->
+  <div class="modal-backdrop drawer-mode hidden" id="cart-drawer">
+    <div class="drawer">
+      <div class="modal-head">
+        <h2>Tu pedido</h2>
+        <button class="btn btn-ghost btn-icon" id="close-cart" aria-label="Cerrar carrito">✕</button>
+      </div>
+      <div class="modal-body" id="cart-body"></div>
+      <div class="modal-foot" style="flex-direction:column;align-items:stretch;">
+        <div class="row-between" style="font-weight:700;font-size:17px;">
+          <span>Subtotal productos</span>
+          <span class="tabular" id="cart-subtotal">$0.00 MXN</span>
+        </div>
+        <div class="muted" id="cart-delivery-hint" style="font-size:12.5px;"></div>
+        <button class="btn btn-primary btn-lg btn-block" id="btn-submit-order">Enviar pedido a Delicias Erika</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal (Login / Register / Google) -->
+  <div class="modal-backdrop hidden" id="auth-modal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h2 id="auth-modal-title">Tu cuenta Delicias Erika</h2>
+        <button class="btn btn-ghost btn-icon" id="close-auth" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body" style="gap:14px;">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" id="auth-tab-login">Iniciar sesión</button>
+          <button type="button" class="auth-tab" id="auth-tab-register">Crear cuenta</button>
+        </div>
+
+        <div id="auth-context-hint" class="hint-box hidden"></div>
+
+        <!-- Google Sign-In Section -->
+        <div class="google-btn-wrap" id="google-auth-section">
+          <div class="google-btn-slot hidden" id="google-btn-slot"></div>
+          <button type="button" class="btn-google-fallback hidden" id="google-btn-info">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+            Continuar con Google
+          </button>
+          <span class="muted hidden" id="google-pending-note" style="font-size:12px;text-align:center;">
+            Acceso con Google disponible en cuanto el administrador configure el Client ID de Google.
+          </span>
+        </div>
+
+        <div class="auth-divider">o con tu usuario y correo</div>
+
+        <!-- Login Form -->
+        <form id="login-form" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="field">
+            <label for="login-identifier">Usuario o correo electrónico</label>
+            <input class="input" id="login-identifier" placeholder="tu_usuario o correo@ejemplo.com" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="login-password">Contraseña</label>
+            <div class="password-wrap">
+              <input class="input" id="login-password" type="password" placeholder="Tu contraseña" autocomplete="current-password" required />
+              <button type="button" class="password-toggle" data-toggle-pwd="login-password" aria-label="Mostrar contraseña">👁</button>
+            </div>
+          </div>
+          <div id="login-error" class="error-box hidden"></div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-login-submit">Iniciar sesión</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="field">
+            <label for="reg-username">Nombre de usuario *</label>
+            <input class="input" id="reg-username" placeholder="Ej. ana.lopez" autocomplete="username" minlength="3" maxlength="30" required />
+            <span class="muted" style="font-size:11.5px;">De 3 a 30 caracteres (letras, números, punto o guion).</span>
+          </div>
+          <div class="field">
+            <label for="reg-email">Correo electrónico *</label>
+            <input class="input" id="reg-email" type="email" placeholder="ana@ejemplo.com" autocomplete="email" required />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="reg-name">Tu nombre</label>
+              <input class="input" id="reg-name" placeholder="Ana López" autocomplete="name" />
+            </div>
+            <div class="field">
+              <label for="reg-phone">Teléfono</label>
+              <input class="input" id="reg-phone" type="tel" placeholder="55 1234 5678" autocomplete="tel" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="reg-password">Contraseña *</label>
+            <div class="password-wrap">
+              <input class="input" id="reg-password" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password" minlength="6" required />
+              <button type="button" class="password-toggle" data-toggle-pwd="reg-password" aria-label="Mostrar contraseña">👁</button>
+            </div>
+            <div class="strength-meter" id="reg-strength">
+              <div class="strength-bars"><span class="strength-bar"></span><span class="strength-bar"></span><span class="strength-bar"></span><span class="strength-bar"></span></div>
+              <span class="strength-label muted"></span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="reg-password-confirm">Confirmar contraseña *</label>
+            <input class="input" id="reg-password-confirm" type="password" placeholder="Repite tu contraseña" autocomplete="new-password" minlength="6" required />
+          </div>
+          <div id="register-error" class="error-box hidden"></div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-register-submit">Crear mi cuenta</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account / Profile Modal -->
+  <div class="modal-backdrop hidden" id="account-modal">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-head">
+        <h2>Mi cuenta</h2>
+        <button class="btn btn-ghost btn-icon" id="close-account" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body" style="gap:16px;">
+        <div class="row-gap" style="padding:12px;background:var(--bg-subtle);border-radius:var(--radius-sm);flex-wrap:nowrap;">
+          <span class="account-avatar" id="acc-avatar" style="width:44px;height:44px;font-size:17px;">C</span>
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:700;font-size:15px;" id="acc-display-name">Cliente</div>
+            <div class="muted" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;" id="acc-display-meta">@usuario · correo</div>
+            <div class="row-gap" style="margin-top:4px;" id="acc-badges"></div>
+          </div>
+        </div>
+
+        <form id="profile-form" style="display:flex;flex-direction:column;gap:10px;">
+          <h3 style="font-size:16px;">Datos para tus pedidos</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="acc-username">Usuario</label>
+              <input class="input" id="acc-username" minlength="3" maxlength="30" required />
+            </div>
+            <div class="field">
+              <label for="acc-phone">Teléfono</label>
+              <input class="input" id="acc-phone" type="tel" placeholder="55 1234 5678" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="acc-name">Nombre completo</label>
+            <input class="input" id="acc-name" />
+          </div>
+          <div class="field">
+            <label for="acc-address">Dirección predeterminada</label>
+            <input class="input" id="acc-address" placeholder="Calle, número, colonia" />
+          </div>
+          <div class="field">
+            <label for="acc-refs">Referencias</label>
+            <input class="input" id="acc-refs" placeholder="Color de portón, entre calles..." />
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" style="align-self:flex-end;">Guardar datos</button>
+        </form>
+
+        <div class="divider"></div>
+
+        <form id="client-pwd-form" style="display:flex;flex-direction:column;gap:10px;">
+          <h3 style="font-size:16px;" id="client-pwd-title">Cambiar contraseña</h3>
+          <div class="field" id="client-cur-pwd-wrap">
+            <label for="acc-cur-pwd">Contraseña actual</label>
+            <input class="input" id="acc-cur-pwd" type="password" autocomplete="current-password" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="acc-new-pwd">Nueva contraseña</label>
+              <input class="input" id="acc-new-pwd" type="password" minlength="6" autocomplete="new-password" required />
+            </div>
+            <div class="field">
+              <label for="acc-new-pwd-confirm">Confirmar nueva</label>
+              <input class="input" id="acc-new-pwd-confirm" type="password" minlength="6" autocomplete="new-password" required />
+            </div>
+          </div>
+          <div id="acc-pwd-error" class="error-box hidden"></div>
+          <button type="submit" class="btn btn-secondary btn-sm" style="align-self:flex-end;" id="btn-acc-pwd-save">Actualizar contraseña</button>
+        </form>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button type="button" class="btn btn-danger btn-sm" id="btn-client-logout">Cerrar sesión</button>
+        <button type="button" class="btn btn-primary btn-sm" id="ok-account">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications Modal -->
+  <div class="modal-backdrop hidden" id="notif-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Notificaciones</h2>
+        <button class="btn btn-ghost btn-icon" id="close-notif" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body" id="notif-list"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" id="btn-mark-notif-read">Marcar leídas</button>
+        <button class="btn btn-primary btn-sm" id="ok-notif">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ticket Modal -->
+  <div class="modal-backdrop hidden" id="ticket-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Comprobante de venta</h2>
+        <button class="btn btn-ghost btn-icon" id="close-ticket" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body" id="ticket-modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" id="btn-print-ticket">Imprimir</button>
+        <button class="btn btn-primary btn-sm" id="ok-ticket">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/cliente.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "Delicias Erika — Admin & POS",
+  "short_name": "Erika Admin",
+  "description": "Panel de administración, pedidos en vivo, punto de venta con tickets e inventario para Delicias Erika.",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F6F1EA",
+  "theme_color": "#2C1D14",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/assets/icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

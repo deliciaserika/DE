@@ -1,0 +1,19 @@
+{
+  "name": "Delicias Erika — Pedidos",
+  "short_name": "Delicias Erika",
+  "description": "Menú digital y pedidos a domicilio o para recoger de la cafetería Delicias Erika.",
+  "start_url": "/cliente",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#9A4E28",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

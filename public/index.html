@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Delicias Erika — Cafetería, Pedidos y Gestión</title>
+  <meta name="description" content="Sistema completo de pedidos para clientes, punto de venta con tickets e inventario para la cafetería Delicias Erika." />
+  <meta name="theme-color" content="#9A4E28" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Delicias Erika" />
+  <link rel="icon" href="/assets/icon.jpg" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="/assets/icon.jpg" />
+  <link rel="manifest" href="/manifest-cliente.json" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="portal-wrap">
+    <header class="portal-header">
+      <div class="brand">
+        <img src="/assets/icon.jpg" alt="Logo Delicias Erika" />
+        <div>
+          <span class="brand-name">Delicias Erika</span>
+          <span class="brand-sub">Sistema Cafetería · iOS, Android y Web</span>
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm" id="btn-install-guide">
+        Cómo instalar en celular
+      </button>
+    </header>
+
+    <section class="portal-hero">
+      <img src="/assets/hero.jpg" alt="Mostrador de la cafetería Delicias Erika" />
+      <div class="portal-hero-content">
+        <h1>Tu cafetería conectada en tiempo real</h1>
+        <p>
+          Dos aplicaciones listas para usar en iPhone, Android y laptop: tus clientes piden desde el menú
+          y tú apruebas cada pedido, asignas envío, cobras con ticket automático y controlas el inventario.
+        </p>
+      </div>
+    </section>
+
+    <section class="portal-grid">
+      <article class="card role-card">
+        <div class="role-icon">
+          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M17 8h1a4 4 0 1 1 0 8h-1"/>
+            <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
+            <line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/>
+          </svg>
+        </div>
+        <h2>App del Cliente</h2>
+        <p class="muted">Para tus clientes desde iOS, Android o navegador.</p>
+        <ul>
+          <li>Cuenta propia con usuario, correo y contraseña o Google</li>
+          <li>Menú con fotos, categorías y disponibilidad real</li>
+          <li>Pedidos para recoger o a domicilio con historial privado</li>
+          <li>Notificación instantánea cuando aceptas y envías el total + envío</li>
+        </ul>
+        <a href="/cliente" class="btn btn-primary btn-lg btn-block">Abrir App del Cliente</a>
+      </article>
+
+      <article class="card role-card">
+        <div class="role-icon espresso">
+          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+        </div>
+        <h2>App de Administrador</h2>
+        <p class="muted">Acceso privado con usuario y contraseña segura para gestión diaria.</p>
+        <ul>
+          <li>Aceptar o rechazar pedidos en vivo y asignar costo de envío</li>
+          <li>Punto de venta (POS) con efectivo o tarjeta y cálculo de cambio</li>
+          <li>Tickets automáticos imprimibles o listos para compartir</li>
+          <li>Inventario, alertas de stock bajo, compras, clientes y seguridad</li>
+        </ul>
+        <a href="/admin" class="btn btn-espresso btn-lg btn-block">Abrir App Administrador</a>
+      </article>
+    </section>
+
+    <section class="install-banner">
+      <div>
+        <strong>Tip para probar en vivo:</strong>
+        <span class="muted">Abre <em>App del Cliente</em> y <em>App de Administrador</em> en dos pestañas distintas para ver cómo llegan los pedidos y notificaciones al instante.</span>
+      </div>
+      <div class="row-gap">
+        <a href="/cliente" target="_blank" class="btn btn-secondary btn-sm">Cliente (nueva pestaña)</a>
+        <a href="/admin" target="_blank" class="btn btn-secondary btn-sm">Admin (nueva pestaña)</a>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop hidden" id="install-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Instalar como App en iOS y Android</h2>
+        <button class="btn btn-ghost btn-icon" id="close-install-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="card" style="padding:14px;">
+          <h3 style="font-size:17px;margin-bottom:6px;">iPhone / iPad (Safari)</h3>
+          <ol class="muted" style="margin:0;padding-left:18px;display:grid;gap:4px;">
+            <li>Abre <strong>/cliente</strong> o <strong>/admin</strong> en Safari.</li>
+            <li>Toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba).</li>
+            <li>Selecciona <strong>"Agregar a pantalla de inicio"</strong>.</li>
+            <li>Listo: aparecerá el ícono de <em>Delicias Erika</em> como una app nativa.</li>
+          </ol>
+        </div>
+        <div class="card" style="padding:14px;">
+          <h3 style="font-size:17px;margin-bottom:6px;">Android (Chrome)</h3>
+          <ol class="muted" style="margin:0;padding-left:18px;display:grid;gap:4px;">
+            <li>Abre <strong>/cliente</strong> o <strong>/admin</strong> en Google Chrome.</li>
+            <li>Toca el menú <strong>⋮</strong> en la esquina superior derecha.</li>
+            <li>Elige <strong>"Instalar aplicación"</strong> o <strong>"Agregar a pantalla principal"</strong>.</li>
+          </ol>
+        </div>
+        <div class="card" style="padding:14px;">
+          <h3 style="font-size:17px;margin-bottom:6px;">Laptop / PC (Chrome o Edge)</h3>
+          <p class="muted">Haz clic en el ícono de instalación en la barra de direcciones para abrir el Panel Administrador en su propia ventana.</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" id="ok-install-modal">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script>
+    ErikaUtils.registerSW();
+    const modal = document.getElementById('install-modal');
+    document.getElementById('btn-install-guide').onclick = () => modal.classList.remove('hidden');
+    document.getElementById('close-install-modal').onclick = () => modal.classList.add('hidden');
+    document.getElementById('ok-install-modal').onclick = () => modal.classList.add('hidden');
+    modal.onclick = (e) => { if (e.target === modal) modal.classList.add('hidden'); };
+  </script>
+</body>
+</html>
