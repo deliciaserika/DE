@@ -4,7 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
-const { getDb, saveDb, resetDb, pruneExpiredSessions } = require('./db');
+const { initDb, getDb, saveDb, saveDbAsync, closeDb, resetDbAsync, pruneExpiredSessions, getStorageInfo } = require('./db');
 const {
   hashPassword,
   verifyPassword,
@@ -66,7 +66,7 @@ function getGoogleConfig() {
   };
 }
 
-function createSession(role, userId = null) {
+async function createSession(role, userId = null) {
   const db = getDb();
   pruneExpiredSessions(db);
   const rawToken = generateToken();
@@ -79,7 +79,7 @@ function createSession(role, userId = null) {
     expiresAt: Date.now() + ttl,
   };
   db.sessions.push(session);
-  saveDb();
+  await saveDbAsync();
   return { token: rawToken, maxAgeSec: Math.floor(ttl / 1000), session };
 }
 
@@ -122,13 +122,13 @@ function findSession(rawToken, role) {
   return session;
 }
 
-function revokeToken(rawToken, role) {
+async function revokeToken(rawToken, role) {
   if (!rawToken) return;
   const db = getDb();
   const digest = hashToken(rawToken);
   const before = db.sessions.length;
   db.sessions = db.sessions.filter((s) => !(s.tokenHash === digest && (!role || s.role === role)));
-  if (db.sessions.length !== before) saveDb();
+  if (db.sessions.length !== before) await saveDbAsync();
 }
 
 function revokeOtherAdminSessions(keepTokenHash) {
@@ -465,7 +465,13 @@ async function handleApi(req, res, urlObj) {
 
   // Health check (for Render)
   if (method === 'GET' && pathname === '/api/health') {
-    return sendJson(res, 200, { ok: true, ts: Date.now() });
+    const storage = getStorageInfo();
+    return sendJson(res, 200, {
+      ok: true,
+      ts: Date.now(),
+      storage: storage.mode,
+      persistent: storage.persistent,
+    });
   }
 
   // SSE stream (role- and user-scoped so no private data leaks between clients)
@@ -560,7 +566,7 @@ async function handleApi(req, res, urlObj) {
       lastLoginAt: now,
     };
     db.users.push(user);
-    const { token, maxAgeSec } = createSession('client', user.id);
+    const { token, maxAgeSec } = await createSession('client', user.id);
     clientRegisterLimiter.reset(ip);
     broadcastAdmin('summary_updated', computeSummary());
     return sendJson(
@@ -604,7 +610,7 @@ async function handleApi(req, res, urlObj) {
 
     clientLoginLimiter.reset(ip);
     user.lastLoginAt = new Date().toISOString();
-    const { token, maxAgeSec } = createSession('client', user.id);
+    const { token, maxAgeSec } = await createSession('client', user.id);
     return sendJson(
       res,
       200,
@@ -663,7 +669,7 @@ async function handleApi(req, res, urlObj) {
       broadcastAdmin('summary_updated', computeSummary());
     }
 
-    const { token, maxAgeSec } = createSession('client', user.id);
+    const { token, maxAgeSec } = await createSession('client', user.id);
     return sendJson(
       res,
       isNew ? 201 : 200,
@@ -673,7 +679,7 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (method === 'POST' && pathname === '/api/auth/logout') {
-    revokeToken(getClientTokenFromReq(req), 'client');
+    await revokeToken(getClientTokenFromReq(req), 'client');
     return sendJson(
       res,
       200,
@@ -705,7 +711,7 @@ async function handleApi(req, res, urlObj) {
     if (body.address !== undefined) user.address = String(body.address).trim().slice(0, 220);
     if (body.references !== undefined) user.references = String(body.references).trim().slice(0, 220);
     user.updatedAt = new Date().toISOString();
-    saveDb();
+    await saveDbAsync();
     return sendJson(res, 200, { ok: true, user: safeUser(user) });
   }
 
@@ -728,7 +734,7 @@ async function handleApi(req, res, urlObj) {
     user.updatedAt = new Date().toISOString();
     const currentToken = getClientTokenFromReq(req);
     revokeUserSessions(user.id, currentToken ? hashToken(currentToken) : null);
-    saveDb();
+    await saveDbAsync();
     return sendJson(res, 200, { ok: true, user: safeUser(user) });
   }
 
@@ -765,7 +771,7 @@ async function handleApi(req, res, urlObj) {
     }
 
     adminLoginLimiter.reset(ip);
-    const { token, maxAgeSec } = createSession('admin');
+    const { token, maxAgeSec } = await createSession('admin');
     return sendJson(
       res,
       200,
@@ -819,7 +825,7 @@ async function handleApi(req, res, urlObj) {
 
     // Rotate session and revoke all other admin sessions
     revokeOtherAdminSessions(null);
-    const { token, maxAgeSec } = createSession('admin');
+    const { token, maxAgeSec } = await createSession('admin');
     return sendJson(
       res,
       200,
@@ -854,12 +860,12 @@ async function handleApi(req, res, urlObj) {
       admin.email = nextEmail;
     }
     admin.updatedAt = new Date().toISOString();
-    saveDb();
+    await saveDbAsync();
     return sendJson(res, 200, { ok: true, admin: safeAdmin(admin) });
   }
 
   if (method === 'POST' && pathname === '/api/admin/logout') {
-    revokeToken(getAdminTokenFromReq(req), 'admin');
+    await revokeToken(getAdminTokenFromReq(req), 'admin');
     return sendJson(
       res,
       200,
@@ -903,6 +909,7 @@ async function handleApi(req, res, urlObj) {
         purchases: db.purchases,
         notifications: db.notifications.filter((n) => n.audience === 'admin'),
         summary: computeSummary(),
+        storage: getStorageInfo(),
       });
     }
 
@@ -953,7 +960,7 @@ async function handleApi(req, res, urlObj) {
         }
       }
     }
-    saveDb();
+    await saveDbAsync();
     broadcastPublic('settings_updated', publicSettings(db.settings));
     return sendJson(res, 200, adminSettings(db.settings));
   }
@@ -984,7 +991,7 @@ async function handleApi(req, res, urlObj) {
       active: body.active !== false,
     };
     db.products.unshift(product);
-    saveDb();
+    await saveDbAsync();
     broadcastPublic('products_updated', publicProducts(db.products));
     broadcastAdmin('admin_products_changed', { ts: Date.now() });
     broadcastAdmin('summary_updated', computeSummary());
@@ -1002,8 +1009,8 @@ async function handleApi(req, res, urlObj) {
     } else if (body.delta !== undefined) {
       product.stock = Math.max(0, product.stock + Math.floor(Number(body.delta)));
     }
-    saveDb();
     checkLowStock(product);
+    await saveDbAsync();
     broadcastPublic('products_updated', publicProducts(db.products));
     broadcastAdmin('admin_products_changed', { ts: Date.now() });
     broadcastAdmin('summary_updated', computeSummary());
@@ -1026,7 +1033,7 @@ async function handleApi(req, res, urlObj) {
     if (body.unit !== undefined) product.unit = String(body.unit).trim();
     if (body.image !== undefined) product.image = String(body.image).trim();
     if (body.active !== undefined) product.active = Boolean(body.active);
-    saveDb();
+    await saveDbAsync();
     broadcastPublic('products_updated', publicProducts(db.products));
     broadcastAdmin('admin_products_changed', { ts: Date.now() });
     broadcastAdmin('summary_updated', computeSummary());
@@ -1038,7 +1045,7 @@ async function handleApi(req, res, urlObj) {
     const idx = db.products.findIndex((p) => p.id === productMatch[1]);
     if (idx === -1) return sendJson(res, 404, { error: 'Producto no encontrado.' });
     db.products.splice(idx, 1);
-    saveDb();
+    await saveDbAsync();
     broadcastPublic('products_updated', publicProducts(db.products));
     broadcastAdmin('admin_products_changed', { ts: Date.now() });
     broadcastAdmin('summary_updated', computeSummary());
@@ -1150,7 +1157,7 @@ async function handleApi(req, res, urlObj) {
       type: 'new_order',
     });
 
-    saveDb();
+    await saveDbAsync();
     broadcastAdmin('order_created', order);
     broadcastUser(order.userId, 'order_created', order);
     broadcastAdmin('summary_updated', computeSummary());
@@ -1203,7 +1210,7 @@ async function handleApi(req, res, urlObj) {
       type: 'order_accepted',
     });
 
-    saveDb();
+    await saveDbAsync();
     broadcastAdmin('order_updated', order);
     broadcastUser(order.userId, 'order_updated', order);
     broadcastPublic('products_updated', publicProducts(db.products));
@@ -1236,7 +1243,7 @@ async function handleApi(req, res, urlObj) {
       type: 'order_rejected',
     });
 
-    saveDb();
+    await saveDbAsync();
     broadcastAdmin('order_updated', order);
     broadcastUser(order.userId, 'order_updated', order);
     broadcastAdmin('summary_updated', computeSummary());
@@ -1273,7 +1280,7 @@ async function handleApi(req, res, urlObj) {
       type: 'order_status',
     });
 
-    saveDb();
+    await saveDbAsync();
     broadcastAdmin('order_updated', order);
     broadcastUser(order.userId, 'order_updated', order);
     broadcastAdmin('summary_updated', computeSummary());
@@ -1355,7 +1362,7 @@ async function handleApi(req, res, urlObj) {
       type: 'ticket_ready',
     });
 
-    saveDb();
+    await saveDbAsync();
     broadcastAdmin('sale_created', sale);
     broadcastUser(order.userId, 'sale_created', stripSaleCosts(sale));
     broadcastAdmin('order_updated', order);
@@ -1451,7 +1458,7 @@ async function handleApi(req, res, urlObj) {
     };
 
     db.sales.unshift(sale);
-    saveDb();
+    await saveDbAsync();
     broadcastAdmin('sale_created', sale);
     broadcastPublic('products_updated', publicProducts(db.products));
     broadcastAdmin('admin_products_changed', { ts: Date.now() });
@@ -1495,7 +1502,7 @@ async function handleApi(req, res, urlObj) {
     };
 
     db.purchases.unshift(purchase);
-    saveDb();
+    await saveDbAsync();
     broadcastAdmin('purchase_created', purchase);
     broadcastPublic('products_updated', publicProducts(db.products));
     broadcastAdmin('admin_products_changed', { ts: Date.now() });
@@ -1527,7 +1534,7 @@ async function handleApi(req, res, urlObj) {
       for (const n of db.notifications) {
         if (n.audience === 'admin') n.read = true;
       }
-      saveDb();
+      await saveDbAsync();
       return sendJson(res, 200, { ok: true });
     }
     const user = requireClient(req, res);
@@ -1535,13 +1542,13 @@ async function handleApi(req, res, urlObj) {
     for (const n of db.notifications) {
       if (n.audience === 'client' && n.userId === user.id) n.read = true;
     }
-    saveDb();
+    await saveDbAsync();
     return sendJson(res, 200, { ok: true });
   }
 
   if (method === 'POST' && pathname === '/api/reset') {
     if (!requireAdmin(req, res)) return;
-    resetDb({ preserveAccounts: true });
+    await resetDbAsync({ preserveAccounts: true });
     broadcastPublic('reset', { ok: true });
     return sendJson(res, 200, { ok: true });
   }
@@ -1563,11 +1570,42 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  const gCfg = getGoogleConfig();
-  console.log(`\n☕ Delicias Erika listo en http://localhost:${PORT}`);
-  console.log(`   • Portal principal:   http://localhost:${PORT}/`);
-  console.log(`   • App del Cliente:    http://localhost:${PORT}/cliente`);
-  console.log(`   • App Administrador:  http://localhost:${PORT}/admin`);
-  console.log(`   • Google Sign-In:     ${gCfg.googleAuthEnabled ? 'Configurado' : 'Pendiente (configura GOOGLE_CLIENT_ID)'}\n`);
-});
+async function start() {
+  try {
+    await initDb();
+  } catch (err) {
+    console.error('❌ Error fatal al inicializar la base de datos:', err.message);
+    process.exit(1);
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    const gCfg = getGoogleConfig();
+    const storage = getStorageInfo();
+    console.log(`\n☕ Delicias Erika listo en http://localhost:${PORT}`);
+    console.log(`   • Portal principal:   http://localhost:${PORT}/`);
+    console.log(`   • App del Cliente:    http://localhost:${PORT}/cliente`);
+    console.log(`   • App Administrador:  http://localhost:${PORT}/admin`);
+    console.log(`   • Almacenamiento:     ${storage.label} (${storage.persistent ? 'PERMANENTE' : 'TEMPORAL'})`);
+    console.log(`   • Google Sign-In:     ${gCfg.googleAuthEnabled ? 'Configurado' : 'Pendiente (configura GOOGLE_CLIENT_ID)'}\n`);
+  });
+}
+
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\nRecibido ${signal}. Guardando cambios y cerrando servidor...`);
+  server.close(async () => {
+    await closeDb();
+    process.exit(0);
+  });
+  setTimeout(async () => {
+    await closeDb();
+    process.exit(0);
+  }, 5000).unref();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+start();

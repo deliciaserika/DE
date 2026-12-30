@@ -21,9 +21,10 @@ Incluye dos apps independientes que pueden instalarse como ícono en **iPhone (i
 
 ## Cómo ejecutarlo localmente
 
-No requiere instalar dependencias externas (usa Node.js 18+ nativo):
+Instala dependencias (solo `pg` para PostgreSQL) y arranca el servidor:
 
 ```bash
+npm install
 npm start
 ```
 
@@ -34,6 +35,21 @@ Luego abre en tu navegador:
 
 ---
 
+## Persistencia permanente en Render (Menú, Contraseña, Clientes y Pedidos)
+
+En el plan gratuito de Render el disco local se borra cada vez que el servidor duerme (~15 min sin visitas), se reinicia o se vuelve a desplegar. Para que **todos los cambios del menú, precios, stock, contraseña de administrador, clientes y pedidos se queden guardados permanentemente**, conecta una base de datos **PostgreSQL** mediante la variable `DATABASE_URL`:
+
+1. Crea una base de datos PostgreSQL gratuita permanente (por ejemplo en [Neon](https://neon.tech/) o [Supabase](https://supabase.com/), o usa Render PostgreSQL).
+2. Copia la cadena de conexión (`postgres://...`).
+3. En tu servicio de **Render → Environment**, agrega:
+   - `DATABASE_URL` = tu URL de PostgreSQL (`postgres://...`).
+4. Redespliega el servicio.
+5. Entra a **Admin → Configuración**: verás el indicador verde **`PostgreSQL permanente`**. Desde ese momento todo cambio que haga el administrador quedará guardado permanentemente (incluso si Render duerme o redespliega).
+
+> **Nota**: El servidor crea la tabla `app_state` automáticamente al iniciar, espera a que cada cambio quede confirmado en PostgreSQL antes de responder y **no** sobrescribe tu contraseña personalizada aunque exista `ADMIN_PASSWORD` en Render.
+
+---
+
 ## Variables de entorno recomendadas en Render
 
 En tu servicio de **Render → Environment**, puedes configurar:
@@ -41,13 +57,12 @@ En tu servicio de **Render → Environment**, puedes configurar:
 | Variable | Uso | Obligatoria |
 |---|---|---|
 | `PORT` | Render la asigna automáticamente | Automática |
+| `DATABASE_URL` | URL de PostgreSQL para guardar menú, contraseña, cuentas, pedidos y tickets **permanentemente** | **Recomendada (obligatoria en Render)** |
 | `ADMIN_USER` | Usuario inicial del administrador (por defecto `admin`) | Opcional |
 | `ADMIN_EMAIL` | Correo inicial del administrador | Opcional |
-| `ADMIN_PASSWORD` | Contraseña inicial segura del administrador (se aplica al crear la base de datos por primera vez) | Recomendada |
+| `ADMIN_PASSWORD` | Contraseña inicial segura del administrador (solo se usa la **primera vez** si la base de datos aún no tiene cuenta admin) | Opcional |
 | `GOOGLE_CLIENT_ID` | ID de cliente OAuth de Google para activar **"Continuar con Google"** en clientes | Opcional |
-| `DATA_DIR` | Carpeta donde se guarda `db.json` (ej. `/var/data` si usas un **Persistent Disk** en Render para que las cuentas y contraseñas no se borren al redesplegar) | Recomendada |
-
-> **Importante sobre Render (plan gratuito)**: Si no usas un **Persistent Disk** (con `DATA_DIR`), el archivo `data/db.json` se reinicia cada vez que Render vuelve a desplegar o duerme el servidor. Si tienes usuarios reales y cambias la contraseña, define `ADMIN_PASSWORD` en Render y/o monta un Persistent Disk en `/var/data` con `DATA_DIR=/var/data`.
+| `DATA_DIR` | Alternativa si no usas PostgreSQL: carpeta de un **Persistent Disk** en Render (ej. `/var/data`) | Opcional |
 
 ---
 

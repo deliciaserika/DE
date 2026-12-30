@@ -7,6 +7,27 @@ const { hashPassword, normalizeEmail, normalizeUsername } = require('./auth');
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 
+const DATABASE_URL = String(
+  process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.PG_CONNECTION_STRING || ''
+).trim();
+
+const USE_POSTGRES = Boolean(DATABASE_URL);
+const HAS_CUSTOM_DATA_DIR = Boolean(String(process.env.DATA_DIR || '').trim());
+const IS_RENDER = Boolean(process.env.RENDER || process.env.RENDER_SERVICE_ID);
+
+const STATE_KEYS = [
+  'settings',
+  'adminAccount',
+  'users',
+  'sessions',
+  'counters',
+  'products',
+  'orders',
+  'sales',
+  'purchases',
+  'notifications',
+];
+
 function createDefaultAdminAccount(legacyPin) {
   const envUser = process.env.ADMIN_USER ? normalizeUsername(process.env.ADMIN_USER) : '';
   const envEmail = process.env.ADMIN_EMAIL ? normalizeEmail(process.env.ADMIN_EMAIL) : '';
@@ -345,6 +366,76 @@ function createSeedData() {
   };
 }
 
+let db = null;
+let pool = null;
+let initialized = false;
+let lastSavedAt = null;
+let lastSaveError = null;
+let saveQueue = Promise.resolve();
+
+function getStorageInfo() {
+  if (USE_POSTGRES) {
+    return {
+      mode: 'postgres',
+      persistent: true,
+      isRender: IS_RENDER,
+      label: 'PostgreSQL permanente',
+      description: 'El menú, la contraseña de administrador, las cuentas y los pedidos se guardan de forma permanente en PostgreSQL.',
+      lastSavedAt,
+      lastSaveError,
+    };
+  }
+  if (HAS_CUSTOM_DATA_DIR) {
+    return {
+      mode: 'disk',
+      persistent: true,
+      isRender: IS_RENDER,
+      label: 'Disco persistente',
+      description: `Datos guardados en el directorio persistente configurado (DATA_DIR).`,
+      lastSavedAt,
+      lastSaveError,
+    };
+  }
+  return {
+    mode: 'file',
+    persistent: false,
+    isRender: IS_RENDER,
+    label: IS_RENDER ? 'Temporal (se borra en Render)' : 'Archivo local (data/db.json)',
+    description: IS_RENDER
+      ? 'Render reinicia el disco local al dormir o redesplegar. Configura la variable DATABASE_URL (PostgreSQL) o un Persistent Disk (DATA_DIR) para que los cambios del menú y la contraseña sean permanentes.'
+      : 'Guardando localmente en data/db.json. Al desplegar en Render, configura DATABASE_URL (PostgreSQL) para persistencia permanente.',
+    lastSavedAt,
+    lastSaveError,
+  };
+}
+
+function buildPgPoolConfig(connectionString) {
+  let ssl = undefined;
+  try {
+    const parsed = new URL(connectionString);
+    const host = (parsed.hostname || '').toLowerCase();
+    const sslMode = (parsed.searchParams.get('sslmode') || '').toLowerCase();
+    const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    if (sslMode === 'disable' || (isLocal && !sslMode)) {
+      ssl = false;
+    } else if (sslMode === 'verify-full' || sslMode === 'verify-ca') {
+      ssl = { rejectUnauthorized: true };
+    } else {
+      ssl = { rejectUnauthorized: false };
+    }
+  } catch {
+    ssl = { rejectUnauthorized: false };
+  }
+
+  return {
+    connectionString,
+    ssl,
+    max: 5,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 15000,
+  };
+}
+
 function pruneExpiredSessions(targetDb = db) {
   if (!targetDb || !Array.isArray(targetDb.sessions)) return false;
   const now = Date.now();
@@ -355,8 +446,16 @@ function pruneExpiredSessions(targetDb = db) {
 
 function migrateDb(data) {
   let changed = false;
+  const defaults = createSeedData();
+
+  for (const key of STATE_KEYS) {
+    if (data[key] === undefined || data[key] === null) {
+      data[key] = defaults[key];
+      changed = true;
+    }
+  }
   if (!data.settings || typeof data.settings !== 'object') {
-    data.settings = {};
+    data.settings = defaults.settings;
     changed = true;
   }
   if (data.settings.googleClientId === undefined) {
@@ -380,8 +479,28 @@ function migrateDb(data) {
     data.sessions = [];
     changed = true;
   }
+  if (!Array.isArray(data.products)) {
+    data.products = defaults.products;
+    changed = true;
+  }
+  if (!Array.isArray(data.orders)) {
+    data.orders = [];
+    changed = true;
+  }
+  if (!Array.isArray(data.sales)) {
+    data.sales = [];
+    changed = true;
+  }
+  if (!Array.isArray(data.purchases)) {
+    data.purchases = [];
+    changed = true;
+  }
+  if (!Array.isArray(data.notifications)) {
+    data.notifications = [];
+    changed = true;
+  }
   if (!data.counters || typeof data.counters !== 'object') {
-    data.counters = {};
+    data.counters = defaults.counters;
     changed = true;
   }
   if (typeof data.counters.user !== 'number') {
@@ -394,43 +513,215 @@ function migrateDb(data) {
   return changed;
 }
 
-function ensureDb() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(DB_PATH)) {
-    const seed = createSeedData();
-    saveDb(seed);
-    return seed;
-  }
-  try {
-    const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
-    if (migrateDb(parsed)) {
-      saveDb(parsed);
-    }
-    return parsed;
-  } catch {
-    const seed = createSeedData();
-    saveDb(seed);
-    return seed;
-  }
-}
-
-let db = null;
-
-function saveDb(nextDb = db) {
+function writeFileDbSync(targetDb) {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   const tmp = `${DB_PATH}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(nextDb, null, 2), 'utf8');
+  fs.writeFileSync(tmp, JSON.stringify(targetDb, null, 2), 'utf8');
   fs.renameSync(tmp, DB_PATH);
-  db = nextDb;
+  lastSavedAt = new Date().toISOString();
+  lastSaveError = null;
 }
 
-db = ensureDb();
+function readExistingFileDb() {
+  if (!fs.existsSync(DB_PATH)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+  } catch (err) {
+    const backupPath = `${DB_PATH}.corrupt.${Date.now()}`;
+    try {
+      fs.copyFileSync(DB_PATH, backupPath);
+      console.error(`Aviso: db.json corrupto respaldado en ${backupPath}:`, err.message);
+    } catch {
+      // ignore backup error
+    }
+    return null;
+  }
+}
 
-function getDb() {
+function ensureFileDb() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  const existing = readExistingFileDb();
+  if (!existing) {
+    const seed = createSeedData();
+    writeFileDbSync(seed);
+    return seed;
+  }
+  if (migrateDb(existing)) {
+    writeFileDbSync(existing);
+  }
+  return existing;
+}
+
+function serializeForPostgres(targetDb) {
+  const keys = [];
+  const values = [];
+  for (const key of STATE_KEYS) {
+    keys.push(key);
+    values.push(JSON.stringify(targetDb[key] ?? null));
+  }
+  return { keys, values };
+}
+
+async function execPostgresSave({ keys, values }) {
+  const sql = `
+    INSERT INTO app_state (key, value, updated_at)
+    SELECT k, v::jsonb, NOW()
+    FROM UNNEST($1::text[], $2::text[]) AS t(k, v)
+    ON CONFLICT (key) DO UPDATE
+      SET value = EXCLUDED.value,
+          updated_at = NOW()
+  `;
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await pool.query(sql, [keys, values]);
+      lastSavedAt = new Date().toISOString();
+      lastSaveError = null;
+      return;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
+  }
+  lastSaveError = lastErr ? lastErr.message : 'Error desconocido al guardar en PostgreSQL';
+  console.error('❌ Error al guardar en PostgreSQL:', lastSaveError);
+  throw lastErr;
+}
+
+function enqueuePostgresSave(targetDb) {
+  // Capture JSON snapshot synchronously so later in-memory edits cannot race with the DB write.
+  const snapshot = serializeForPostgres(targetDb);
+  const task = saveQueue.then(
+    () => execPostgresSave(snapshot),
+    () => execPostgresSave(snapshot)
+  );
+  saveQueue = task.catch(() => {});
+  return task;
+}
+
+async function initPostgres() {
+  const { Pool } = require('pg');
+  pool = new Pool(buildPgPoolConfig(DATABASE_URL));
+  pool.on('error', (err) => {
+    console.error('Error inesperado en el pool de PostgreSQL:', err.message);
+  });
+
+  // Retry initial connection (serverless Postgres providers like Neon may take a moment to wake up).
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS app_state (
+          key TEXT PRIMARY KEY,
+          value JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`Reintentando conexión a PostgreSQL (${attempt}/5): ${err.message}`);
+      await new Promise((r) => setTimeout(r, attempt * 1000));
+    }
+  }
+  if (lastErr) {
+    throw new Error(`No se pudo conectar a PostgreSQL: ${lastErr.message}`);
+  }
+
+  const res = await pool.query('SELECT key, value FROM app_state');
+  if (res.rows.length === 0) {
+    // Migrate local db.json automatically if present; otherwise create initial seed data.
+    const localExisting = readExistingFileDb();
+    const initial = localExisting || createSeedData();
+    migrateDb(initial);
+    db = initial;
+    await execPostgresSave(serializeForPostgres(db));
+    console.log(
+      localExisting
+        ? '✅ Datos locales de data/db.json migrados automáticamente a PostgreSQL.'
+        : '✅ Base de datos PostgreSQL inicializada con datos iniciales.'
+    );
+    return db;
+  }
+
+  const loaded = {};
+  for (const row of res.rows) {
+    loaded[row.key] = row.value;
+  }
+  const changed = migrateDb(loaded);
+  db = loaded;
+  if (changed) {
+    await execPostgresSave(serializeForPostgres(db));
+  }
+  console.log(`✅ Datos cargados permanentemente desde PostgreSQL (${db.products.length} productos, ${db.users.length} clientes).`);
   return db;
 }
 
-function resetDb({ preserveAccounts = true } = {}) {
+async function initDb() {
+  if (initialized) return db;
+  if (USE_POSTGRES) {
+    db = await initPostgres();
+  } else {
+    db = ensureFileDb();
+    if (IS_RENDER && !HAS_CUSTOM_DATA_DIR) {
+      console.warn('⚠️  ADVERTENCIA: Ejecutando en Render SIN DATABASE_URL ni DATA_DIR.');
+      console.warn('    El disco local de Render es temporal: los cambios del menú y la contraseña');
+      console.warn('    se borrarán cuando el servicio duerma o se redespliegue.');
+      console.warn('    Configura DATABASE_URL (PostgreSQL) en Render -> Environment.');
+    }
+  }
+  initialized = true;
+  return db;
+}
+
+function getDb() {
+  if (!db) {
+    if (USE_POSTGRES) {
+      throw new Error('La base de datos PostgreSQL aún no está inicializada. Llama a await initDb() primero.');
+    }
+    db = ensureFileDb();
+    initialized = true;
+  }
+  return db;
+}
+
+function saveDb(nextDb = db) {
+  db = nextDb;
+  if (USE_POSTGRES) {
+    // Keep fire-and-forget safe for any synchronous caller while still persisting in order.
+    enqueuePostgresSave(db).catch(() => {});
+    return;
+  }
+  writeFileDbSync(db);
+}
+
+async function saveDbAsync(nextDb = db) {
+  db = nextDb;
+  if (USE_POSTGRES) {
+    await enqueuePostgresSave(db);
+    return;
+  }
+  writeFileDbSync(db);
+}
+
+async function flushDb() {
+  if (USE_POSTGRES) {
+    await saveQueue;
+  }
+}
+
+async function closeDb() {
+  await flushDb();
+  if (pool) {
+    await pool.end().catch(() => {});
+    pool = null;
+  }
+}
+
+function buildResetData({ preserveAccounts = true } = {}) {
   const prevAdmin = preserveAccounts && db ? db.adminAccount : null;
   const prevUsers = preserveAccounts && db && Array.isArray(db.users) ? db.users : null;
   const prevSessions = preserveAccounts && db && Array.isArray(db.sessions) ? db.sessions : null;
@@ -443,8 +734,31 @@ function resetDb({ preserveAccounts = true } = {}) {
   if (prevSessions) seed.sessions = prevSessions;
   if (typeof prevUserCounter === 'number') seed.counters.user = prevUserCounter;
   if (prevGoogleClientId) seed.settings.googleClientId = prevGoogleClientId;
+  return seed;
+}
+
+function resetDb(options = { preserveAccounts: true }) {
+  const seed = buildResetData(options);
   saveDb(seed);
   return db;
 }
 
-module.exports = { getDb, saveDb, resetDb, pruneExpiredSessions, DATA_DIR };
+async function resetDbAsync(options = { preserveAccounts: true }) {
+  const seed = buildResetData(options);
+  await saveDbAsync(seed);
+  return db;
+}
+
+module.exports = {
+  initDb,
+  getDb,
+  saveDb,
+  saveDbAsync,
+  flushDb,
+  closeDb,
+  resetDb,
+  resetDbAsync,
+  pruneExpiredSessions,
+  getStorageInfo,
+  DATA_DIR,
+};

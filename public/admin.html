@@ -324,6 +324,18 @@
 
         <!-- Settings Section -->
         <section id="sec-settings" class="hidden" style="display:flex;flex-direction:column;gap:18px;max-width:740px;">
+          <!-- Storage Persistence Status -->
+          <div class="card" id="storage-status-card" style="padding:18px 22px;display:flex;flex-direction:column;gap:8px;">
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+              <div>
+                <h2 style="font-size:19px;">Guardado permanente de datos</h2>
+                <p class="muted" id="storage-status-desc" style="font-size:13px;">Verificando almacenamiento...</p>
+              </div>
+              <span class="badge badge-neutral" id="storage-status-badge">Verificando</span>
+            </div>
+            <div class="muted" id="storage-status-meta" style="font-size:12px;"></div>
+          </div>
+
           <!-- Admin Security & Password Change -->
           <form class="card" id="admin-security-form" style="padding:22px;display:flex;flex-direction:column;gap:14px;">
             <div class="row-between" style="flex-wrap:wrap;gap:8px;">

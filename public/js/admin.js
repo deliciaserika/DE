@@ -26,6 +26,7 @@
     clients: [],
     notifications: [],
     summary: {},
+    storage: null,
     section: 'orders',
     orderFilter: 'all',
     posCategory: 'Todos',
@@ -140,6 +141,7 @@
       state.purchases = data.purchases || [];
       state.notifications = data.notifications || [];
       state.summary = data.summary || {};
+      state.storage = data.storage || null;
       renderAll();
       loadClients();
     } catch (err) {
@@ -1251,7 +1253,35 @@
     }
   }
 
+  function renderStorageStatus() {
+    const card = document.getElementById('storage-status-card');
+    const badge = document.getElementById('storage-status-badge');
+    const desc = document.getElementById('storage-status-desc');
+    const meta = document.getElementById('storage-status-meta');
+    if (!card || !badge || !desc) return;
+    const st = state.storage;
+    if (!st) return;
+
+    if (st.persistent) {
+      badge.className = 'badge badge-ok';
+      badge.textContent = st.label || 'Permanente';
+      card.style.borderLeft = '4px solid var(--success)';
+    } else {
+      badge.className = 'badge badge-pending';
+      badge.textContent = st.label || 'Temporal';
+      card.style.borderLeft = '4px solid var(--warning)';
+    }
+    desc.textContent = st.description || '';
+    if (meta) {
+      const parts = [];
+      if (st.lastSavedAt) parts.push(`Último guardado: ${U.formatDateTime(st.lastSavedAt)}`);
+      if (st.lastSaveError) parts.push(`Último error: ${st.lastSaveError}`);
+      meta.textContent = parts.join(' · ');
+    }
+  }
+
   function renderSettings() {
+    renderStorageStatus();
     renderAdminSecurity();
     document.getElementById('set-name').value = state.settings.businessName || '';
     document.getElementById('set-phone').value = state.settings.phone || '';
@@ -1390,6 +1420,10 @@
   };
 
   document.getElementById('btn-reset-demo').onclick = async () => {
+    const ok = window.confirm(
+      '¿Seguro que deseas restablecer el menú, pedidos y ventas a los datos demo? Tus cambios en el menú se perderán (tu contraseña y las cuentas de clientes se conservan).'
+    );
+    if (!ok) return;
     await U.api('/api/reset', { method: 'POST' });
     U.showToast('Datos demo restablecidos', 'Se conservaron las cuentas de clientes y tu contraseña de administrador.', 'success');
     await bootstrap();
